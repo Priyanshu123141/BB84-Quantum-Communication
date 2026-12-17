@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>quED Live Bench</title>
+<meta name="claude:search" content="A live control page for a quED quantum optics bench: a 3D model of the laser, half-wave plate, polarizer and detector, boxes to type motor angles, a picture of single photons' polarization, the live photon count, a pop-up that explains the chance of a detection, and a Find the key exercise about XOR encryption. Inside Claude it runs with a simulated quED.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- arrowheads for the little polarization drawings (pop-up and i boxes) -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah-v" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#5536cc"/></marker>
+    <marker id="ah-k" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#151925"/></marker>
+    <marker id="ah-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#9aa3b5"/></marker>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="wrap top">
+    <h1>quED Live Bench</h1>
+    <div class="status" id="status" data-state="wait" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="statusText">Connecting to the local server…</span>
+    </div>
+    <button class="intro-btn" type="button" id="introOpen">Introduction</button>
+  </div>
+</header>
+
+<main class="wrap grid">
+  <!-- the real quED: the 3D bench, with the angles, the counting time and the count rate beside it -->
+  <section class="panel bench-panel" aria-labelledby="benchH">
+    <h2 id="benchH">quED Live Bench <span class="motor">the real quED</span></h2>
+    <div class="model-row bench-row">
+      <div class="stage" id="stage">
+        <canvas id="gl" aria-label="3D model of the quED bench. Drag to turn it."></canvas>
+        <div class="labels" id="labels" aria-hidden="true"></div>
+        <div class="stage-msg" id="stageMsg">Loading the bench model…</div>
+        <span class="hint">Drag to turn the bench</span>
+        <button class="ghost small reset" type="button" id="resetView">Reset view</button>
+      </div>
+      <div class="side bench-side">
+        <div class="controls" role="group" aria-labelledby="anglesH">
+          <h3 id="anglesH">Set the angles</h3>
+          <div class="ctl-row">
+            <div class="field">
+              <div class="flabel">
+                <label for="hwp"><span class="who alice">Alice</span> Half-wave plate</label>
+                <span class="info-wrap">
+                  <button class="info" type="button" aria-expanded="false" aria-controls="hwpInfo" aria-label="What does a half-wave plate do?">i</button>
+                  <span class="info-box" id="hwpInfo" role="tooltip" hidden>
+                    <svg class="dial small" id="hwpInfoSvg" viewBox="0 0 200 200" role="img" aria-label="The plate's axis, the photon coming in at 0° and leaving at twice the plate's angle"></svg>
+                    <span class="info-text">
+                      <span>A half-wave plate is a thin slice of crystal that turns the polarization of light. It flips the polarization over the plate's axis, like a mirror: light that comes in θ to one side of the axis leaves θ to the other side.</span>
+                      <span>Our photons come in horizontal (0°), so <b>with the plate at θ they leave at 2θ</b>. That's why the plate at 22.5° gives 45°, and the plate at 45° gives 90°.</span>
+                      <span class="now" id="hwpInfoNow"></span>
+                    </span>
+                  </span>
+                </span>
+              </div>
+              <div class="input-row">
+                <input id="hwp" type="number" step="any" min="-360" max="360" inputmode="decimal" placeholder="e.g. 22.5" autocomplete="off">
+                <span class="unit">°</span>
+              </div>
+              <p class="fstate" id="hwpState">Not set yet.</p>
+            </div>
+            <div class="field">
+              <div class="flabel">
+                <label for="pol"><span class="who bob">Bob</span> Polarizer</label>
+                <span class="info-wrap">
+                  <button class="info" type="button" aria-expanded="false" aria-controls="polInfo" aria-label="What does a polarizer do?">i</button>
+                  <span class="info-box" id="polInfo" role="tooltip" hidden>
+                    <svg class="dial small" id="polInfoSvg" viewBox="0 0 200 200" role="img" aria-label="The polarizer's axis, the photon's polarization and its shadow on the axis"></svg>
+                    <span class="info-text">
+                      <span>A polarizer only lets light through along its axis. A photon whose polarization is θ away from the axis gets through with a chance of <b>cos² θ</b> (the green shadow, squared). If it gets through, it leaves polarized along the axis. If not, it's absorbed and the detector doesn't click.</span>
+                      <span class="now" id="polInfoNow"></span>
+                    </span>
+                  </span>
+                </span>
+              </div>
+              <div class="input-row">
+                <input id="pol" type="number" step="any" min="-360" max="360" inputmode="decimal" placeholder="e.g. 45" autocomplete="off">
+                <span class="unit">°</span>
+              </div>
+              <p class="fstate" id="polState">Not set yet.</p>
+            </div>
+            <div class="field int-field">
+              <label for="intMs">Counting time</label>
+              <div class="input-row">
+                <input id="intMs" type="number" step="1" min="100" max="60000" inputmode="numeric" placeholder="100" autocomplete="off">
+                <span class="unit">ms</span>
+              </div>
+              <div class="int-quick" role="group" aria-label="Quick counting times">
+                <button class="ghost small" type="button" data-ms="100">0.1 s</button>
+                <button class="ghost small" type="button" data-ms="1000">1 s</button>
+                <button class="ghost small" type="button" data-ms="5000">5 s</button>
+                <button class="ghost small" type="button" data-ms="10000">10 s</button>
+                <button class="ghost small" type="button" data-ms="30000">30 s</button>
+              </div>
+              <p class="fstate" id="intState">How long the detector counts for each reading. Type it in milliseconds and press <kbd>Enter</kbd>.</p>
+            </div>
+          </div>
+          <p class="fine">Press <kbd>Enter</kbd> after typing.</p>
+        </div>
+        <div class="rates" role="group" aria-labelledby="ratesH">
+          <div class="panel-h">
+            <h3 id="ratesH">Count rate</h3>
+            <button class="ghost small" type="button" id="csv" disabled>Save as CSV</button>
+          </div>
+        <div class="live live-main">
+          <span class="label">Detector · APD 0</span>
+          <div class="live-num"><output id="liveCps">–</output><span class="u" id="liveUnit">counts / s</span></div>
+          <span class="live-sub" id="liveSub">Waiting for the quED…</span>
+        </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <button class="enc-btn" type="button" id="encBtn" aria-expanded="false" aria-controls="game">How does encryption work?</button>
+
+  <!-- Find the key: opened by the button above -->
+  <section class="panel game" id="game" aria-labelledby="gameH" hidden>
+    <h2 id="gameH" tabindex="-1">Find the key</h2>
+    <div class="kg-text">
+      <p><b>How encryption works.</b> A computer stores everything in binary, so a message you want to encrypt is first turned into a standard binary code that is the same on every computer in the world. In it, the letter A is 65, which is 01000001.</p>
+      <p>To keep the message secret, Alice and Bob share a <b>key</b>: a string of random 0s and 1s that nobody else has. (In this lab the key comes from the quED.) The key is what encrypts the binary message: wherever the key has a <b>1</b>, the message bit flips to the other value, and wherever the key has a <b>0</b>, the bit stays the same in the encrypted message.</p>
+    </div>
+    <table class="kg-ex">
+      <tr><th scope="row">Word (A)</th><td>01000001</td></tr>
+      <tr><th scope="row">Key</th><td>11010110</td></tr>
+      <tr><th scope="row">Sent</th><td>10010111</td></tr>
+    </table>
+    <div class="kg-text">
+      <p>This is called XOR. Bob has the same key, so he flips the same bits back and gets A again. Anyone else only sees the encrypted message, 10010111, never the key, so they can't read it.</p>
+      <p><b>Your turn.</b> Alice sent the word below. What key did she use? Type 8 bits in each box.</p>
+    </div>
+    <div class="kg-sheet" id="kgSheet" role="group" aria-label="The word, the key and the bits Alice sent"></div>
+    <div class="kg-actions">
+      <button class="kg-check" type="button" id="kgCheck">Check</button>
+      <button class="ghost" type="button" id="kgHint">Hint</button>
+      <button class="ghost" type="button" id="kgNew">New word</button>
+    </div>
+    <p class="kg-msg" id="kgMsg" aria-live="polite"></p>
+
+    <!-- once they know how encryption works: the game -->
+    <div class="play">
+      <h3 id="playH">BattleShip 84</h3>
+      <p>Now try it with a real key. In BattleShip 84, Alice and Bob make their key with the quED, one photon at a time, and use it to send Bob a secret meeting place without the aliens finding out.</p>
+      <button class="kg-check play-btn" type="button" id="playBtn" aria-expanded="false" aria-controls="bsWrap">Play Game</button>
+      <div class="bs-wrap" id="bsWrap" hidden>
+        <iframe id="bsFrame" title="BattleShip 84"></iframe>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- shown every time the page opens; "Introduction" at the top opens it again -->
+<dialog class="intro" id="intro" aria-labelledby="introH">
+  <div class="intro-head">
+    <h2 id="introH">How a photon gets detected</h2>
+    <button class="x" type="button" id="introX" aria-label="Close">×</button>
+  </div>
+
+  <div class="intro-page" data-p="1">
+    <h3>One photon at a time</h3>
+    <svg class="intro-bench" id="introBench" viewBox="0 0 600 150" role="img" aria-label="The laser, Alice's half-wave plate, Bob's polarizer and the detector in a row, with the photon's polarization drawn in a circle between each"></svg>
+    <p>The laser sends photons that are horizontally polarized (0°). Each photon then goes through Alice's half-wave plate (HWP), which rotates the photon by <b>double the angle the HWP is at</b>, and then reaches Bob's polarizer. The polarizer either lets it through to the detector, where we find out whether the photon gets detected, or stops it.</p>
+    <p class="fine">The arrows are the photon's polarization angle at each step. In this example the plate is at 22.5° and the polarizer at 0°.</p>
+  </div>
+
+  <div class="intro-page intro-pv" data-p="2" hidden>
+    <h3>Polarization of the photons</h3>
+    <p class="fine">Set Alice's half-wave plate and Bob's polarizer and watch single photons go through.</p>
+    <div class="pv-stage" id="pvStage">
+      <canvas id="pvCanvas" role="img" aria-label="Schematic of the bench: the laser, Alice's half-wave plate, Bob's polarizer and the detector on an optical breadboard, with photons and their polarization"></canvas>
+      <div class="pv-labels" aria-hidden="true">
+        <span data-k="laser"><b class="l-long">Laser</b><b class="l-short">Laser</b></span>
+        <span data-k="det"><b class="l-long">Detector</b><b class="l-short">Detector</b></span>
+      </div>
+      <p class="pv-nogl" id="pvNoGl" hidden>This browser can't draw this picture. The numbers below still follow the angles.</p>
+      <span class="pv-hint">Drag to turn the bench</span>
+      <button class="ghost small pv-reset" type="button" id="pvReset">Reset view</button>
+    </div>
+    <div class="pv-side">
+      <div class="field">
+        <label for="pvHwp"><span class="who alice">Alice</span> Half-wave plate</label>
+        <div class="input-row">
+          <input id="pvHwp" type="number" step="any" min="-360" max="360" inputmode="decimal" value="22.5" autocomplete="off">
+          <span class="unit">°</span>
+        </div>
+        <div class="quick" data-for="pvHwp" role="group" aria-label="Quick plate angles"><button class="ghost small" type="button" data-v="0">0°</button><button class="ghost small" type="button" data-v="22.5">22.5°</button><button class="ghost small" type="button" data-v="45">45°</button><button class="ghost small" type="button" data-v="67.5">67.5°</button></div>
+      </div>
+      <div class="field">
+        <label for="pvPol"><span class="who bob">Bob</span> Polarizer</label>
+        <div class="input-row">
+          <input id="pvPol" type="number" step="any" min="-360" max="360" inputmode="decimal" value="0" autocomplete="off">
+          <span class="unit">°</span>
+        </div>
+        <div class="quick" data-for="pvPol" role="group" aria-label="Quick polarizer angles"><button class="ghost small" type="button" data-v="0">0°</button><button class="ghost small" type="button" data-v="45">45°</button><button class="ghost small" type="button" data-v="90">90°</button><button class="ghost small" type="button" data-v="135">135°</button></div>
+      </div>
+      <div class="pv-foot">
+        <div class="pv-tally"><span class="fine" id="pvStats">Photons on their way…</span><div class="pv-dots" id="pvDots" aria-hidden="true"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="intro-page" data-p="3" hidden>
+    <h3>The chance of a detection</h3>
+    <p>Whether a photon gets detected depends on the <b>angle between the photon after it leaves the HWP and Bob's polarizer</b>.</p>
+    <ul class="intro-cases">
+      <li><b class="all">100%</b> when Alice's HWP is completely aligned with Bob's polarizer. For example, the HWP at 45° turns the photon to 90°, which lines up with the polarizer at 90°.</li>
+      <li><b class="some">50%</b> when the photon after the HWP and the polarizer end up 45° apart. For example, the HWP at 22.5° and the polarizer at 90°: the photon leaves the HWP at 45°.</li>
+      <li><b class="none">0%</b> when they end up 90° apart. For example, the HWP at 0° and the polarizer at 90°: the photon leaves the HWP at 0°.</li>
+    </ul>
+    <div class="intro-table">
+      <table>
+        <thead><tr><th>HWP</th><th>Polarizer</th><th>Apart</th><th>Chance</th></tr></thead>
+        <tbody>
+          <tr><td>45°</td><td>90°</td><td>0°</td><td class="all">100%</td></tr>
+          <tr><td>22.5°</td><td>90°</td><td>45°</td><td class="some">50%</td></tr>
+          <tr><td>0°</td><td>90°</td><td>90°</td><td class="none">0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="intro-page" data-p="4" hidden>
+    <h3>How the count rate follows the chance</h3>
+    <p>Say we get 100 counts when the photon (HWP angle × 2) and Bob's polarizer are perfectly aligned. Then:</p>
+    <div class="intro-bars">
+      <div class="bar-row">
+        <span class="bar-name">Lined up<small>0° apart · 100%</small></span>
+        <span class="bar-track" aria-hidden="true"><i class="all" style="width: 100%"></i></span>
+        <b class="all">about 100</b>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">45° apart<small>50%</small></span>
+        <span class="bar-track" aria-hidden="true"><i class="some" style="width: 50%"></i><i class="some range" style="width: 10%"></i></span>
+        <b class="some">50 to 60</b>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">90° apart<small>0%</small></span>
+        <span class="bar-track" aria-hidden="true"><i class="none range" style="width: 10%"></i></span>
+        <b class="none">under 10</b>
+      </div>
+    </div>
+    <p class="fine">You can open this again with “Introduction” at the top of the page.</p>
+  </div>
+
+  <div class="intro-nav">
+    <span class="fine" id="introStep">1 of 4</span>
+    <span class="intro-btns">
+      <button class="ghost" type="button" id="introBack" hidden>Back</button>
+      <button class="kg-check" type="button" id="introNext">Next</button>
+    </span>
+  </div>
+</dialog>
+
+<script src="sim.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/RoomEnvironment.js"></script>
+<script src="polview.js"></script>
+<script src="learn.js"></script>
+<script src="app.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

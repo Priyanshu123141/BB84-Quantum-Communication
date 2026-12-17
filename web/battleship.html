@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BattleShip 84</title>
+<meta name="claude:search" content="BattleShip 84, a classroom game about quantum key distribution. Alice picks a secret meeting block on a 4 by 4 sea grid, the quED makes a BB84 key from real photons, the block is encrypted with that key, and Bob decrypts it while aliens try to bomb the ships. Square panels on a dark sea, with a small diagram of the optical bench and a strip of photon tries.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="battleship.css">
+</head>
+<body class="bs-page">
+<header class="topbar">
+  <div class="wrap top">
+    <a class="bs-back" href="index.html#back">← Back to the bench</a>
+    <div class="status" id="status" data-state="wait" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="statusText">Connecting to the local server…</span>
+    </div>
+  </div>
+</header>
+<main class="wrap bs">
+
+  <!-- the sea -->
+  <section class="panel bs-sea" aria-labelledby="bsTitle">
+    <div class="panel-h">
+      <h1 id="bsTitle">BattleShip 84</h1>
+      <div class="bs-score"><span class="fine" id="score">Resources exchanged 0 of 3 · Ships hit 0 · Aliens caught 0</span>
+        <button class="ghost small" type="button" id="storyBtn">Story</button></div>
+    </div>
+    <!-- the aliens' UFO roams the sky, its beam sweeping the sea; it lines up over the block it means to bomb -->
+    <div class="bs-sky" id="alien" aria-hidden="true">
+      <div class="ufo" id="ufo">
+        <div class="ufo-beam"></div>
+        <svg viewBox="0 0 120 56" width="84" height="39">
+          <ellipse cx="60" cy="40" rx="56" ry="12" fill="#3a4357"/>
+          <path d="M30 38 Q60 0 90 38 Z" fill="#9fe6c8" stroke="#3a4357" stroke-width="3"/>
+          <circle cx="30" cy="41" r="4" fill="#ff6f62"/><circle cx="60" cy="44" r="4" fill="#ff6f62"/><circle cx="90" cy="41" r="4" fill="#ff6f62"/>
+        </svg>
+      </div>
+    </div>
+    <div class="bs-scene">
+      <svg class="bs-ice l" viewBox="0 0 70 420" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0 H34 L46 40 L30 70 L52 110 L40 150 L60 190 L36 230 L50 270 L28 300 L44 345 L30 380 L40 420 H0 Z" fill="#dfeaf5"/>
+          <path d="M0 0 H22 L32 48 L18 90 L36 135 L24 180 L42 220 L22 262 L34 300 L16 340 L28 385 L20 420 H0 Z" fill="#b8cde2"/>
+          <path d="M54 300 l12 6 -4 14 -14 2 -6 -12 z M58 60 l9 5 -3 10 -10 1 -4 -9 z" fill="#cfdeec"/>
+        </svg>
+      <svg class="bs-ice r" viewBox="0 0 70 420" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0 H34 L46 40 L30 70 L52 110 L40 150 L60 190 L36 230 L50 270 L28 300 L44 345 L30 380 L40 420 H0 Z" fill="#dfeaf5"/>
+          <path d="M0 0 H22 L32 48 L18 90 L36 135 L24 180 L42 220 L22 262 L34 300 L16 340 L28 385 L20 420 H0 Z" fill="#b8cde2"/>
+          <path d="M54 300 l12 6 -4 14 -14 2 -6 -12 z M58 60 l9 5 -3 10 -10 1 -4 -9 z" fill="#cfdeec"/>
+        </svg>
+      <div class="bs-board" id="board" role="grid" aria-label="The sea: 4 columns and 4 rows">
+        <span class="corner" aria-hidden="true"><small>col →</small><small>row ↓</small></span>
+        <span class="clab">00</span><span class="clab">01</span><span class="clab">10</span><span class="clab">11</span>
+        <span class="rlab">00</span><span class="rlab">01</span><span class="rlab">10</span><span class="rlab">11</span>
+        <div class="cells" id="cells"></div>
+      </div>
+      <!-- instructions and what's happening, on the game screen -->
+      <div class="bs-hint" id="hint">
+        <p class="bs-pick" id="pick">Click a block on the sea to choose where Alice and Bob will meet.</p>
+        <p class="bs-msg" id="msg" aria-live="polite"></p>
+      </div>
+      <div class="bs-card-wrap" id="intro">
+        <div class="bs-card" role="dialog" aria-labelledby="introH">
+          <h2 id="introH">BattleShip 84</h2>
+          <p>Alice and Bob are two submarines hiding from the aliens. Help them meet up and exchange resources so they can launch an attack on the aliens!</p>
+          <p>Alice and Bob talk using a quantum key distribution system: Alice sends Bob single photons of light, each set to one of four polarizations, and they keep only the photons they both measured the same way. Those become a secret key that scrambles every message. A photon can't be measured without being disturbed, so this way, the aliens can't eavesdrop without being noticed. But how do they listen in? <span class="warn">Beware the error rates.</span></p>
+          <button class="kg-check" type="button" id="introGo">Choose where to meet</button>
+        </div>
+      </div>
+      <div class="bs-card-wrap" id="victory" hidden>
+        <div class="bs-card" role="dialog" aria-labelledby="winH">
+          <h2 id="winH">Attack launched!</h2>
+          <p id="winText">Three secret meetings, three loads of resources exchanged, and the aliens never read a single meeting place. Alice and Bob launch their attack and the aliens retreat.</p>
+          <button class="kg-check" type="button" id="playAgain">Play again</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- the mission -->
+  <section class="panel bs-mission" aria-labelledby="missionH">
+    <h2 id="missionH">Mission</h2>
+    <div class="bs-guess" id="guessBox" hidden>
+      <div id="guessQ">
+        <p class="bs-guess-q"><label for="guessIn">How many random bits do you think will be required to generate a secure key for these coordinates?</label></p>
+        <p class="fine">The coordinates are 4 bits (column, then row), so the key needs 4 bits. Each try uses 4 random bits: Alice's basis and bit, and Bob's basis and bit.</p>
+        <div class="bs-controls">
+          <input type="number" id="guessIn" min="1" max="100000" step="1" inputmode="numeric" placeholder="bits">
+          <button class="kg-check" type="button" id="guessGo">Lock in my guess</button>
+        </div>
+        <p class="fine" id="guessHint" aria-live="polite"></p>
+      </div>
+      <div id="guessAns" hidden>
+        <p class="bs-guess-q" id="guessYour" aria-live="polite"></p>
+        <p>On average it takes <b>64</b>. A detection can go into the key only when Alice and Bob happen to pick the same basis (1 time in 2) and the detector clicks (1 time in 2). So 1 try in 4 gives a key bit: 4 tries × 4 random bits = <b>16 random bits for each key bit</b>, and 16 × 4 = 64.</p>
+      </div>
+    </div>
+    <div class="bs-controls">
+      <button class="kg-check" type="button" id="goQuantum" disabled>Make a quantum key and send</button>
+      <button class="ghost" type="button" id="goPlain" disabled>Send without a key</button>
+      <label class="bs-check" hidden><input type="checkbox" id="probes"> Alien probes on the photon line</label>
+      <button class="ghost" type="button" id="newRound">New round</button>
+    </div>
+    <label class="bs-check demo" id="demoPPWrap" hidden><input type="checkbox" id="demoPP"> Simulated quED: Per pulse ticked (on the real quED, this box is on its touchscreen)</label>
+  </section>
+
+  <!-- the photons -->
+  <section class="panel bs-photons" aria-labelledby="photonsH">
+    <div class="panel-h">
+      <h2 id="photonsH">Photon tries</h2>
+      <span class="fine" id="counts">Tries 0 · detections 0 · random bits for the motors: 0 used of 0</span>
+    </div>
+    <!-- how the secure key is made, step by step (BB84) -->
+    <details class="bs-how" open>
+      <summary>How the secure key is made</summary>
+      <ol>
+        <li><b>Random bits.</b> For every try the computer picks 4 random bits: Alice's basis and bit, and Bob's basis and bit. Basis + means H or V, basis × means D or A.</li>
+        <li><b>Alice sends a photon.</b> Her half-wave plate turns to send it as H, V, D or A (plate at 0°, 45°, 22.5° or 67.5°).</li>
+        <li><b>Bob measures it.</b> His polarizer turns to test for one of those states (0°, 90°, 45° or 135°), and the detector either clicks or stays dark.</li>
+        <li><b>Keep or throw away.</b> Alice and Bob tell each other which basis they used, never the bit. If the bases match and the detector clicked, Bob's polarizer let Alice's photon through, so his bit is the same as hers and they both keep it. Every other try is thrown away. About 1 try in 4 is kept.</li>
+        <li><b>Check for aliens.</b> The first 4 kept bits are check bits, which Alice and Bob say out loud. If any of them differ, someone measured the photons on the way, so they throw the key away and send nothing.</li>
+        <li><b>The secure key.</b> If the check bits all match, the next 4 kept bits become the secure key. Alice flips the bits of the meeting block wherever the key has a 1 (XOR) and sends the result; Bob does the same with his copy of the key and gets the block back.</li>
+      </ol>
+    </details>
+    <svg class="bs-bench" id="bench" viewBox="0 0 660 160" role="img" aria-label="Laser, Alice's half-wave plate, Bob's polarizer and the detector"></svg>
+    <p class="bs-now" id="runNow">Each try: Alice turns her plate to send H, V, D or A; Bob turns his polarizer to test for one of them; the detector clicks or stays dark.</p>
+    <div class="bs-strip" id="strip" aria-label="Every try so far"></div>
+    <div class="legend">
+      <span><i class="sq hit"></i>detection</span>
+      <span><i class="sq"></i>no detection</span>
+    </div>
+    <h3 class="bs-tape-h">Random bits for the motors</h3>
+    <p class="fine">Each group of 4 is one try: Alice's basis, Alice's bit, Bob's basis, Bob's bit (basis 0 is +, 1 is ×). Dashed groups were made when the first list ran out.</p>
+    <div class="bs-tape" id="tape" aria-label="Random bits for the motors, 4 per try"></div>
+  </section>
+
+  <!-- the key and the message -->
+  <section class="panel bs-key" aria-labelledby="keyH" id="keyPanel" hidden>
+    <h2 id="keyH">The key and the message</h2>
+    <div class="bs-bits" id="checkBits"></div>
+    <p class="fine" id="checkMsg"></p>
+    <div class="bs-bits" id="sendBits"></div>
+    <div class="bs-bob" id="bobArea" hidden>
+      <div class="bs-bits" id="bobBits"></div>
+      <div class="bs-controls">
+        <button class="kg-check" type="button" id="bobGo">Bob, sail there</button>
+        <button class="ghost" type="button" id="bobHint">Hint</button>
+      </div>
+    </div>
+    <p class="bs-msg" id="keyMsg" aria-live="polite"></p>
+  </section>
+</main>
+<script src="sim.js"></script>
+<script src="battleship.js"></script>
+</body>
+</html>
